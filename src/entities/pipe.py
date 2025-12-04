@@ -6,8 +6,8 @@ from .entity import Entity
 
 
 class Pipe(Entity):
-    def __init__(self, config: GameConfig, image=None, x=0, y=0, *args, **kwargs) -> None:
-        super().__init__(config, image, x, y, *args, **kwargs)
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
         self.vel_x = -5
 
     def draw(self) -> None:
