@@ -1,7 +1,19 @@
+from dataclasses import dataclass, field
+from typing import List
+
+
+@dataclass
+class FrameData:
+    player_x: float
+    player_y: float
+    player_rot: float
+    pipes: List[dict] = field(default_factory=list)
+
+
 class Recorder:
     def __init__(self):
-        self.frames = []
-        self.is_recording = False
+        self.frames: List[FrameData] = []
+        self.is_recording: bool = False
 
     def start_recording(self):
         self.frames = []
@@ -10,27 +22,38 @@ class Recorder:
     def stop_recording(self):
         self.is_recording = False
 
-    def record_frame(self, bird_pos, bird_rotation, pipes):
-        if self.is_recording:
-            # 记录鸟的位置和旋转角度
-            frame_data = {
-                'bird_x': bird_pos[0],
-                'bird_y': bird_pos[1],
-                'bird_rotation': bird_rotation,
-                'pipes': []
-            }
+    def record_frame(self, player, pipes):
+        if not self.is_recording:
+            return
 
-            # 记录所有管道的位置
-            for pipe in pipes:
-                pipe_data = {
-                    'x': pipe.x,
-                    'y': pipe.y,
-                    'w': pipe.w,
-                    'h': pipe.h
-                }
-                frame_data['pipes'].append(pipe_data)
+        # 记录玩家状态
+        player_data = {
+            'x': player.x,
+            'y': player.y,
+            'rot': player.rot
+        }
 
-            self.frames.append(frame_data)
+        # 记录管道状态
+        pipe_data = []
+        for up_pipe, low_pipe in zip(pipes.upper, pipes.lower):
+            pipe_data.append({
+                'upper_x': up_pipe.x,
+                'upper_y': up_pipe.y,
+                'lower_x': low_pipe.x,
+                'lower_y': low_pipe.y
+            })
 
-    def get_recording(self):
+        # 添加到帧数据
+        frame = FrameData(
+            player_x=player_data['x'],
+            player_y=player_data['y'],
+            player_rot=player_data['rot'],
+            pipes=pipe_data
+        )
+        self.frames.append(frame)
+
+    def get_frames(self) -> List[FrameData]:
         return self.frames.copy()
+
+    def has_data(self) -> bool:
+        return len(self.frames) > 0
