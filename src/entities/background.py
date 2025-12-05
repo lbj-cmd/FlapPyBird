@@ -1,66 +1,63 @@
 import pygame
 from ..utils import GameConfig
 from .entity import Entity
+from ..utils.constants import BACKGROUNDS
 
 
 class Background(Entity):
     def __init__(self, config: GameConfig) -> None:
+        # Load both background images
+        self.day_bg = pygame.image.load(BACKGROUNDS[0]).convert()
+        self.night_bg = pygame.image.load(BACKGROUNDS[1]).convert()
+        
+        # Scale backgrounds to fit the window
+        self.day_bg = pygame.transform.scale(self.day_bg, (config.window.width, config.window.height))
+        self.night_bg = pygame.transform.scale(self.night_bg, (config.window.width, config.window.height))
+        
+        # Start with day background
+        self.is_day = True
+        self.current_bg = self.day_bg
+        self.transition_alpha = 255
+        self.is_transitioning = False
+        
         super().__init__(
             config,
-            config.images.background,
+            self.current_bg,
             0,
             0,
             config.window.width,
             config.window.height,
         )
-        self.current_background = 0  # 0为白天，1为黑夜
-        self.transition_progress = 0.0  # 过渡进度，0.0到1.0
-        self.is_transitioning = False  # 是否正在过渡
-        self.transition_speed = 0.02  # 过渡速度
-        
-        # 加载所有背景图片
-        from ..utils.constants import BACKGROUNDS
-        self.backgrounds = [
-            pygame.image.load(BACKGROUNDS[0]).convert(),
-            pygame.image.load(BACKGROUNDS[1]).convert()
-        ]
-        
-        # 调整背景图片大小
-        self.backgrounds = [
-            pygame.transform.scale(bg, (config.window.width, config.window.height))
-            for bg in self.backgrounds
-        ]
-
-    def update(self, score: int) -> None:
-        # 每20分触发一次昼夜交替
-        if score > 0 and score % 20 == 0 and not self.is_transitioning:
+    
+    def toggle_day_night(self) -> None:
+        """Toggle between day and night backgrounds with smooth transition"""
+        if not self.is_transitioning:
             self.is_transitioning = True
-            self.transition_progress = 0.0
-            self.current_background = (self.current_background + 1) % 2
-        
-        # 处理过渡效果
+            self.is_day = not self.is_day
+    
+    def update(self) -> None:
+        """Update background transition"""
         if self.is_transitioning:
-            self.transition_progress += self.transition_speed
-            
-            if self.transition_progress >= 1.0:
-                self.transition_progress = 0.0
+            self.transition_alpha -= 5  # Transition speed
+            if self.transition_alpha <= 0:
+                self.transition_alpha = 255
                 self.is_transitioning = False
-                # 更新当前背景图片
-                self.image = self.backgrounds[self.current_background]
-
+                # Update current background
+                self.current_bg = self.day_bg if self.is_day else self.night_bg
+                self.image = self.current_bg
+    
     def draw(self) -> None:
-        # 清除屏幕，避免重影
-        self.config.screen.fill((0, 0, 0))
-        
+        """Draw background with transition effect"""
         if self.is_transitioning:
-            # 绘制过渡效果
-            prev_background = (self.current_background - 1) % 2
-            self.config.screen.blit(self.backgrounds[prev_background], (0, 0))
-            
-            # 创建半透明表面
-            overlay = self.backgrounds[self.current_background].copy()
-            overlay.set_alpha(int(self.transition_progress * 255))
-            self.config.screen.blit(overlay, (0, 0))
+            # Draw both backgrounds with alpha blending
+            self.config.screen.blit(self.current_bg, (0, 0))
+            target_bg = self.night_bg if self.is_day else self.day_bg
+            target_bg.set_alpha(255 - self.transition_alpha)
+            self.config.screen.blit(target_bg, (0, 0))
+            target_bg.set_alpha(255)  # Reset alpha for next frame
         else:
-            # 正常绘制背景
             super().draw()
+    
+    def tick(self) -> None:
+        """Update background state"""
+        self.update()

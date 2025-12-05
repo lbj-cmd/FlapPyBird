@@ -6,35 +6,32 @@ from .entity import Entity
 
 
 class Pipe(Entity):
-    def __init__(self, *args, is_moving=False, move_range=50, move_speed=1, **kwargs) -> None:
+    def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.vel_x = -5
-        self.is_moving = is_moving  # 是否是动态移动的水管
-        self.move_range = move_range  # 上下移动的范围
-        self.move_speed = move_speed  # 上下移动的速度
-        self.base_y = self.y  # 初始y坐标，作为移动的基准
-        self.move_direction = 1  # 移动方向，1为向下，-1为向上
+        self.vel_y = 0
+        self.is_moving = False
+        self.min_y = 0
+        self.max_y = self.config.window.viewport_height - self.h
+        self.direction = 1  # 1 for moving down, -1 for moving up
 
-    def update(self, score: int) -> None:
-        # 根据分数调整水平移动速度
-        base_speed = -5
-        speed_increase = score // 10  # 每10分增加一次速度
-        self.vel_x = base_speed - speed_increase * 0.5  # 线性增加难度
-        
-        # 动态水管的上下移动逻辑
-        if self.is_moving and score > 50:
-            self.y += self.move_direction * self.move_speed
-            
-            # 检查是否到达移动边界
-            if self.y >= self.base_y + self.move_range:
-                self.y = self.base_y + self.move_range
-                self.move_direction = -1
-            elif self.y <= self.base_y - self.move_range:
-                self.y = self.base_y - self.move_range
-                self.move_direction = 1
+    def set_moving(self, is_moving: bool) -> None:
+        self.is_moving = is_moving
+        if is_moving:
+            self.vel_y = 1  # Vertical movement speed
+        else:
+            self.vel_y = 0
+
+    def update(self) -> None:
+        self.x += self.vel_x
+        if self.is_moving:
+            self.y += self.vel_y * self.direction
+            # Reverse direction when hitting boundaries
+            if self.y <= self.min_y or self.y >= self.max_y:
+                self.direction *= -1
 
     def draw(self) -> None:
-        self.x += self.vel_x
+        self.update()
         super().draw()
 
 
@@ -49,17 +46,27 @@ class Pipes(Entity):
         self.bottom = self.config.window.viewport_height
         self.upper = []
         self.lower = []
+        self.score = 0
+        self.base_vel_x = -5
         self.spawn_initial_pipes()
 
-    def tick(self, score: int) -> None:
+    def set_score(self, score: int) -> None:
+        self.score = score
+        # Update pipe speed based on score (linear increase)
+        speed_increase = self.score * 0.1  # Increase speed by 0.1 per point
+        new_vel_x = self.base_vel_x - speed_increase
+        # Cap the speed at -10 to prevent it from becoming too fast
+        new_vel_x = max(new_vel_x, -10)
+        for pipe in self.upper + self.lower:
+            pipe.vel_x = new_vel_x
+
+    def tick(self) -> None:
         if self.can_spawn_pipes():
-            self.spawn_new_pipes(score)
+            self.spawn_new_pipes()
         self.remove_old_pipes()
 
         for up_pipe, low_pipe in zip(self.upper, self.lower):
-            up_pipe.update(score)
             up_pipe.tick()
-            low_pipe.update(score)
             low_pipe.tick()
 
     def stop(self) -> None:
@@ -72,39 +79,35 @@ class Pipes(Entity):
         last = self.upper[-1]
         return self.config.window.width - (last.x + last.w) > last.w * 2.5
 
-    def spawn_new_pipes(self, score: int):
+    def spawn_new_pipes(self):
         # add new pipe when first pipe is about to touch left of screen
-        # 分数超过50后，有50%的概率生成动态水管
-        is_moving = score > 50 and random.random() > 0.5
-        upper, lower = self.make_random_pipes(is_moving)
+        upper, lower = self.make_random_pipes()
+        # Set pipes to move vertically if score is above 50
+        if self.score > 50:
+            upper.set_moving(True)
+            lower.set_moving(True)
         self.upper.append(upper)
         self.lower.append(lower)
 
     def remove_old_pipes(self):
         # remove first pipe if its out of the screen
-        for pipe in self.upper:
-            if pipe.x < -pipe.w:
-                self.upper.remove(pipe)
-
-        for pipe in self.lower:
-            if pipe.x < -pipe.w:
-                self.lower.remove(pipe)
+        self.upper = [pipe for pipe in self.upper if pipe.x >= -pipe.w]
+        self.lower = [pipe for pipe in self.lower if pipe.x >= -pipe.w]
 
     def spawn_initial_pipes(self):
-        # 初始水管不设置为动态，因为分数为0
-        upper_1, lower_1 = self.make_random_pipes(is_moving=False)
+        upper_1, lower_1 = self.make_random_pipes()
         upper_1.x = self.config.window.width + upper_1.w * 3
         lower_1.x = self.config.window.width + upper_1.w * 3
         self.upper.append(upper_1)
         self.lower.append(lower_1)
 
-        upper_2, lower_2 = self.make_random_pipes(is_moving=False)
+        upper_2, lower_2 = self.make_random_pipes()
         upper_2.x = upper_1.x + upper_1.w * 3.5
         lower_2.x = upper_1.x + upper_1.w * 3.5
         self.upper.append(upper_2)
         self.lower.append(lower_2)
 
-    def make_random_pipes(self, is_moving=False):
+    def make_random_pipes(self):
         """returns a randomly generated pipe"""
         # y of gap between upper and lower pipe
         base_y = self.config.window.viewport_height
@@ -119,7 +122,6 @@ class Pipes(Entity):
             self.config.images.pipe[0],
             pipe_x,
             gap_y - pipe_height,
-            is_moving=is_moving,
         )
 
         lower_pipe = Pipe(
@@ -127,7 +129,13 @@ class Pipes(Entity):
             self.config.images.pipe[1],
             pipe_x,
             gap_y + self.pipe_gap,
-            is_moving=is_moving,
         )
+
+        # Set initial speed based on current score
+        speed_increase = self.score * 0.1
+        new_vel_x = self.base_vel_x - speed_increase
+        new_vel_x = max(new_vel_x, -10)
+        upper_pipe.vel_x = new_vel_x
+        lower_pipe.vel_x = new_vel_x
 
         return upper_pipe, lower_pipe
