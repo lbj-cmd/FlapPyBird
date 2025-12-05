@@ -41,15 +41,6 @@ class Pipes(Entity):
         for pipe in self.upper + self.lower:
             pipe.vel_x = 0
 
-    def reset(self):
-        """重置管道状态"""
-        self.upper = []
-        self.lower = []
-        self.spawn_initial_pipes()
-        # 恢复管道速度
-        for pipe in self.upper + self.lower:
-            pipe.vel_x = -5
-
     def can_spawn_pipes(self) -> bool:
         last = self.upper[-1]
         if not last:

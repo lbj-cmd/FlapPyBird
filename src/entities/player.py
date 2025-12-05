@@ -144,20 +144,6 @@ class Player(Entity):
     def crossed(self, pipe: Pipe) -> bool:
         return pipe.cx <= self.cx < pipe.cx - pipe.vel_x
 
-    def reset(self):
-        """重置玩家状态"""
-        image = self.config.images.player[0]
-        self.x = int(self.config.window.width * 0.2)
-        self.y = int((self.config.window.height - image.get_height()) / 2)
-        self.w = image.get_width()
-        self.h = image.get_height()
-        self.crashed = False
-        self.crash_entity = None
-        self.img_idx = 0
-        self.img_gen = cycle([0, 1, 2, 1])
-        self.frame = 0
-        self.set_mode(PlayerMode.SHM)
-
     def collided(self, pipes: Pipes, floor: Floor) -> bool:
         """returns True if player collides with floor or pipes."""
 
