@@ -2,20 +2,19 @@ import asyncio
 import sys
 
 import pygame
-from pygame.locals import K_ESCAPE, K_SPACE, K_UP, KEYDOWN, QUIT
+from pygame.locals import K_ESCAPE, K_SPACE, K_UP, KEYDOWN, QUIT, MOUSEBUTTONDOWN
 
 from .entities import (
     Background,
     Floor,
     GameOver,
-    Pipe,
     Pipes,
     Player,
     PlayerMode,
     Score,
     WelcomeMessage,
 )
-from .utils import GameConfig, Images, Sounds, Window, Recorder
+from .utils import GameConfig, Images, Sounds, Window, SaveManager
 
 
 class Flappy:
@@ -24,30 +23,36 @@ class Flappy:
         pygame.display.set_caption("Flappy Bird")
         window = Window(288, 512)
         screen = pygame.display.set_mode((window.width, window.height))
-        images = Images()
+        
+        # 初始化存档管理器
+        self.save_manager = SaveManager()
+        
+        # 初始化图像管理器（传入存档管理器）
+        self.images = Images(self.save_manager)
+        
+        # 初始化声音管理器
+        self.sounds = Sounds()
 
         self.config = GameConfig(
             screen=screen,
             clock=pygame.time.Clock(),
             fps=30,
             window=window,
-            images=images,
-            sounds=Sounds(),
+            images=self.images,
+            sounds=self.sounds,
         )
         
-        # 初始化记录器
-        self.recorder = Recorder()
+        # 场景管理
+        self.current_scene = "menu"  # 初始场景为主菜单
         
-        # 回放相关变量
-        self.replay_frames = []
-        self.replay_current_frame = 0
-        self.replay_speed = 1.0  # 1x 或 2x 速度
-        self.is_replaying = False
-        self.replay_paused = False
-        self.replay_frame_counter = 0
+        # UI 元素
+        self.font = pygame.font.SysFont("Arial", 24, bold=True)
+        self.menu_items = ["Start", "Collection", "Stats"]
+        self.selected_item = 0
 
     async def start(self):
         while True:
+            # 初始化游戏实体
             self.background = Background(self.config)
             self.floor = Floor(self.config)
             self.player = Player(self.config)
@@ -55,9 +60,103 @@ class Flappy:
             self.game_over_message = GameOver(self.config)
             self.pipes = Pipes(self.config)
             self.score = Score(self.config)
+            
+            # 游戏流程循环
+            # 1. 主菜单
+            self.current_scene = "menu"
+            await self.menu()
+            
+            # 2. 欢迎界面
+            self.current_scene = "splash"
             await self.splash()
+            
+            # 3. 游戏主界面
+            self.current_scene = "play"
             await self.play()
+            
+            # 4. 游戏结束界面
+            self.current_scene = "game_over"
             await self.game_over()
+
+    async def menu(self):
+        """显示主菜单"""
+        while True:
+            for event in pygame.event.get():
+                self.check_quit_event(event)
+                
+                # 键盘控制菜单选择
+                if event.type == KEYDOWN:
+                    if event.key == K_UP:
+                        self.selected_item = (self.selected_item - 1) % len(self.menu_items)
+                    elif event.key == K_DOWN:
+                        self.selected_item = (self.selected_item + 1) % len(self.menu_items)
+                    elif event.key == K_SPACE:
+                        # 处理菜单选择
+                        if self.selected_item == 0:
+                            # 开始游戏
+                            return
+                        elif self.selected_item == 1:
+                            # 收藏（皮肤和背景选择）
+                            await self.collection()
+                        elif self.selected_item == 2:
+                            # 统计信息
+                            await self.stats()
+                    
+                # 鼠标控制菜单选择
+                elif event.type == MOUSEBUTTONDOWN:
+                    x, y = event.pos
+                    # 检查是否点击了菜单选项
+                    for i, item in enumerate(self.menu_items):
+                        item_width, item_height = self.font.size(item)
+                        item_x = (self.config.window.width - item_width) // 2
+                        item_y = 200 + i * 50
+                        
+                        if item_x <= x <= item_x + item_width and item_y <= y <= item_y + item_height:
+                            self.selected_item = i
+                            # 处理菜单选择
+                            if self.selected_item == 0:
+                                # 开始游戏
+                                return
+                            elif self.selected_item == 1:
+                                # 收藏（皮肤和背景选择）
+                                await self.collection()
+                            elif self.selected_item == 2:
+                                # 统计信息
+                                await self.stats()
+
+            # 绘制背景和地板
+            self.background.tick()
+            self.floor.tick()
+            
+            # 绘制标题
+            title = self.font.render("Flappy Bird", True, (255, 255, 255))
+            title_x = (self.config.window.width - title.get_width()) // 2
+            title_y = 100
+            self.config.screen.blit(title, (title_x, title_y))
+            
+            # 绘制菜单选项
+            for i, item in enumerate(self.menu_items):
+                color = (255, 255, 0) if i == self.selected_item else (255, 255, 255)
+                text = self.font.render(item, True, color)
+                text_x = (self.config.window.width - text.get_width()) // 2
+                text_y = 200 + i * 50
+                self.config.screen.blit(text, (text_x, text_y))
+            
+            pygame.display.update()
+            await asyncio.sleep(0)
+            self.config.tick()
+
+    async def collection(self):
+        """显示收藏界面（皮肤和背景选择）"""
+        # TODO: 实现收藏界面
+        # 暂时只返回主菜单
+        return
+
+    async def stats(self):
+        """显示统计信息界面"""
+        # TODO: 实现统计信息界面
+        # 暂时只返回主菜单
+        return
 
     async def splash(self):
         """Shows welcome splash screen animation of flappy bird"""
@@ -68,6 +167,7 @@ class Flappy:
             for event in pygame.event.get():
                 self.check_quit_event(event)
                 if self.is_tap_event(event):
+                    # 从欢迎界面切换到游戏主界面
                     return
 
             self.background.tick()
@@ -97,16 +197,20 @@ class Flappy:
     async def play(self):
         self.score.reset()
         self.player.set_mode(PlayerMode.NORMAL)
-        
-        # 开始记录游戏过程
-        self.recorder.start_recording()
 
         while True:
             if self.player.collided(self.pipes, self.floor):
-                # 停止记录
-                self.recorder.stop_recording()
-                # 保存记录的帧数据
-                self.replay_frames = self.recorder.get_frames()
+                # 游戏结束，检查是否打破记录
+                final_score = self.score.get_score()
+                is_new_record = self.save_manager.set_high_score(final_score)
+                
+                # 检查是否有新的解锁
+                self.save_manager.check_unlocks(final_score)
+                
+                # 保存数据
+                self.save_manager.save_data()
+                
+                # 从游戏主界面切换到游戏结束界面
                 return
 
             for i, pipe in enumerate(self.pipes.upper):
@@ -123,9 +227,6 @@ class Flappy:
             self.pipes.tick()
             self.score.tick()
             self.player.tick()
-            
-            # 记录当前帧
-            self.recorder.record_frame(self.player, self.pipes)
 
             pygame.display.update()
             await asyncio.sleep(0)
@@ -138,33 +239,17 @@ class Flappy:
         self.pipes.stop()
         self.floor.stop()
         
-        # 等待玩家落地
-        while self.player.y + self.player.h < self.floor.y - 1:
-            for event in pygame.event.get():
-                self.check_quit_event(event)
-            
-            self.background.tick()
-            self.floor.tick()
-            self.pipes.tick()
-            self.score.tick()
-            self.player.tick()
-            
-            self.config.tick()
-            pygame.display.update()
-            await asyncio.sleep(0)
+        # 检查是否是新记录
+        final_score = self.score.get_score()
+        is_new_record = final_score == self.save_manager.get_high_score()
 
-        # 显示游戏结束界面和回放按钮
         while True:
             for event in pygame.event.get():
                 self.check_quit_event(event)
                 if self.is_tap_event(event):
-                    # 检查是否点击了回放按钮
-                    if self.is_click_on_replay_button(pygame.mouse.get_pos()):
-                        await self.replay()
-                        continue
-                    
-                    # 点击其他区域重新开始游戏
-                    return
+                    if self.player.y + self.player.h >= self.floor.y - 1:
+                        # 从游戏结束界面切换回主菜单
+                        return
 
             self.background.tick()
             self.floor.tick()
@@ -173,182 +258,13 @@ class Flappy:
             self.player.tick()
             self.game_over_message.tick()
             
-            # 绘制回放按钮
-            self.draw_replay_button()
+            # 显示新记录特效
+            if is_new_record:
+                new_best_text = self.font.render("New Best!", True, (255, 215, 0))
+                text_x = (self.config.window.width - new_best_text.get_width()) // 2
+                text_y = 150
+                self.config.screen.blit(new_best_text, (text_x, text_y))
 
             self.config.tick()
             pygame.display.update()
             await asyncio.sleep(0)
-    
-    def is_click_on_replay_button(self, mouse_pos):
-        """检查鼠标是否点击了回放按钮"""
-        button_x = (self.config.window.width - 120) // 2
-        button_y = int(self.config.window.height * 0.6)
-        button_width = 120
-        button_height = 40
-        
-        return (button_x <= mouse_pos[0] <= button_x + button_width and
-                button_y <= mouse_pos[1] <= button_y + button_height)
-    
-    def draw_replay_button(self):
-        """绘制回放按钮"""
-        button_x = (self.config.window.width - 120) // 2
-        button_y = int(self.config.window.height * 0.6)
-        button_width = 120
-        button_height = 40
-        
-        # 绘制按钮背景
-        pygame.draw.rect(self.config.screen, (0, 255, 0), 
-                         (button_x, button_y, button_width, button_height), 0, 5)
-        
-        # 绘制按钮边框
-        pygame.draw.rect(self.config.screen, (0, 200, 0), 
-                         (button_x, button_y, button_width, button_height), 2, 5)
-        
-        # 绘制按钮文字 - 使用系统字体支持中文
-        try:
-            font = pygame.font.SysFont("Microsoft YaHei", 24)
-        except:
-            font = pygame.font.Font(None, 24)
-        text = font.render("观看回放", True, (255, 255, 255))
-        text_rect = text.get_rect(center=(button_x + button_width//2, button_y + button_height//2))
-        self.config.screen.blit(text, text_rect)
-    
-    async def replay(self):
-        """回放游戏过程"""
-        if not self.replay_frames:
-            return
-        
-        self.is_replaying = True
-        self.replay_current_frame = 0
-        self.replay_speed = 1.0
-        self.replay_frame_counter = 0
-        
-        # 创建回放用的游戏对象
-        replay_background = Background(self.config)
-        replay_floor = Floor(self.config)
-        replay_player = Player(self.config)
-        replay_pipes = Pipes(self.config)
-        replay_score = Score(self.config)
-        
-        # 隐藏所有管道，准备回放
-        replay_pipes.upper.clear()
-        replay_pipes.lower.clear()
-        
-        # 创建字体用于显示回放信息
-        font = pygame.font.Font(None, 20)
-        
-        while self.replay_current_frame < len(self.replay_frames):
-            for event in pygame.event.get():
-                self.check_quit_event(event)
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                    # 切换回放速度
-                    self.replay_speed = 2.0 if self.replay_speed == 1.0 else 1.0
-
-            # 控制回放速度
-            self.replay_frame_counter += 1
-            if self.replay_frame_counter < (1 / self.replay_speed):
-                await asyncio.sleep(0)
-                continue
-            self.replay_frame_counter = 0
-            
-            # 获取当前帧数据
-            frame = self.replay_frames[self.replay_current_frame]
-            
-            # 更新玩家状态
-            replay_player.x = frame.player_x
-            replay_player.y = frame.player_y
-            replay_player.rot = frame.player_rot
-            
-            # 更新管道状态
-            replay_pipes.upper.clear()
-            replay_pipes.lower.clear()
-            for pipe_data in frame.pipes:
-                # 创建上管道
-                upper_pipe = Pipe(self.config, self.config.images.pipe[0], 
-                                 pipe_data['upper_x'], pipe_data['upper_y'])
-                replay_pipes.upper.append(upper_pipe)
-                
-                # 创建下管道
-                lower_pipe = Pipe(self.config, self.config.images.pipe[1], 
-                                 pipe_data['lower_x'], pipe_data['lower_y'])
-                replay_pipes.lower.append(lower_pipe)
-            
-            # 绘制游戏元素
-            replay_background.draw()
-            replay_pipes.draw()
-            replay_floor.draw()
-            replay_player.draw_player()  # 只绘制玩家，不更新物理
-            replay_score.draw()
-            
-            # 绘制回放信息
-            self.draw_replay_info(font)
-            
-            pygame.display.update()
-            await asyncio.sleep(0)
-            self.config.tick()
-            
-            # 进入下一帧
-            self.replay_current_frame += 1
-        
-        # 回放结束
-        self.is_replaying = False
-        
-        # 等待用户输入后返回游戏结束界面
-        while True:
-            for event in pygame.event.get():
-                self.check_quit_event(event)
-                if self.is_tap_event(event):
-                    return
-            
-            # 再次绘制最后一帧
-            replay_background.draw()
-            replay_pipes.draw()
-            replay_floor.draw()
-            replay_player.draw_player()
-            replay_score.draw()
-            
-            # 绘制回放结束信息
-            self.draw_replay_end_info(font)
-            
-            pygame.display.update()
-            await asyncio.sleep(0)
-            self.config.tick()
-    
-    def draw_replay_info(self, font):
-        """绘制回放信息"""
-        # 闪烁的 "REPLAYING" 文字
-        if pygame.time.get_ticks() % 1000 < 500:
-            text = font.render("REPLAYING", True, (255, 0, 0))
-            text_rect = text.get_rect(topright=(self.config.window.width - 10, 10))
-            self.config.screen.blit(text, text_rect)
-        
-        # 速度信息
-        speed_text = font.render(f"SPEED: {self.replay_speed}x", True, (255, 255, 255))
-        speed_rect = speed_text.get_rect(topright=(self.config.window.width - 10, 30))
-        self.config.screen.blit(speed_text, speed_rect)
-        
-        # 提示信息
-        hint_text = font.render("SPACE: 切换速度", True, (255, 255, 255))
-        hint_rect = hint_text.get_rect(center=(self.config.window.width//2, self.config.window.height - 20))
-        self.config.screen.blit(hint_text, hint_rect)
-    
-    def draw_replay_end_info(self, font):
-        """绘制回放结束信息"""
-        # 使用系统字体支持中文
-        try:
-            end_font = pygame.font.SysFont("Microsoft YaHei", 24)
-        except:
-            end_font = font
-        text = end_font.render("回放结束", True, (255, 255, 255))
-        text_rect = text.get_rect(center=(self.config.window.width//2, self.config.window.height//2))
-        self.config.screen.blit(text, text_rect)
-        
-        try:
-            hint_font = pygame.font.SysFont("Microsoft YaHei", 18)
-        except:
-            hint_font = font
-        hint_text = hint_font.render("点击屏幕返回", True, (255, 255, 255))
-        hint_rect = hint_text.get_rect(center=(self.config.window.width//2, self.config.window.height//2 + 30))
-        self.config.screen.blit(hint_text, hint_rect)
-

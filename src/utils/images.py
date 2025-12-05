@@ -1,4 +1,3 @@
-import random
 from typing import List, Tuple
 
 import pygame
@@ -15,7 +14,7 @@ class Images:
     player: Tuple[pygame.Surface]
     pipe: Tuple[pygame.Surface]
 
-    def __init__(self) -> None:
+    def __init__(self, save_manager=None) -> None:
         self.numbers = list(
             (
                 pygame.image.load(f"assets/sprites/{num}.png").convert_alpha()
@@ -33,27 +32,44 @@ class Images:
         ).convert_alpha()
         # base (ground) sprite
         self.base = pygame.image.load("assets/sprites/base.png").convert_alpha()
-        self.randomize()
+        
+        self.save_manager = save_manager
+        self.load_current_resources()
 
-    def randomize(self):
-        # select random background sprites
-        rand_bg = random.randint(0, len(BACKGROUNDS) - 1)
-        # select random player sprites
-        rand_player = random.randint(0, len(PLAYERS) - 1)
-        # select random pipe sprites
-        rand_pipe = random.randint(0, len(PIPES) - 1)
+    def load_current_resources(self):
+        """根据存档加载当前选择的资源"""
+        if self.save_manager:
+            # 加载当前选择的背景
+            bg_id = self.save_manager.get_current_background()
+            # 加载当前选择的玩家皮肤
+            skin_id = self.save_manager.get_current_skin()
+        else:
+            # 如果没有存档管理器，使用默认值
+            bg_id = 0
+            skin_id = 0
 
-        self.background = pygame.image.load(BACKGROUNDS[rand_bg]).convert()
+        # 加载背景
+        self.background = pygame.image.load(BACKGROUNDS[bg_id]).convert()
+        
+        # 加载玩家皮肤
         self.player = (
-            pygame.image.load(PLAYERS[rand_player][0]).convert_alpha(),
-            pygame.image.load(PLAYERS[rand_player][1]).convert_alpha(),
-            pygame.image.load(PLAYERS[rand_player][2]).convert_alpha(),
+            pygame.image.load(PLAYERS[skin_id][0]).convert_alpha(),
+            pygame.image.load(PLAYERS[skin_id][1]).convert_alpha(),
+            pygame.image.load(PLAYERS[skin_id][2]).convert_alpha(),
         )
+        
+        # 暂时保持随机选择管道颜色
+        # TODO: 可以添加管道颜色的解锁机制
+        pipe_id = 0  # 暂时使用绿色管道
         self.pipe = (
             pygame.transform.flip(
-                pygame.image.load(PIPES[rand_pipe]).convert_alpha(),
+                pygame.image.load(PIPES[pipe_id]).convert_alpha(),
                 False,
                 True,
             ),
-            pygame.image.load(PIPES[rand_pipe]).convert_alpha(),
+            pygame.image.load(PIPES[pipe_id]).convert_alpha(),
         )
+
+    def update_resources(self):
+        """更新资源（当存档中的选择发生变化时调用）"""
+        self.load_current_resources()
