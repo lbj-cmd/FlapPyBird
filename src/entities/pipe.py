@@ -8,9 +8,30 @@ from .entity import Entity
 class Pipe(Entity):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self.vel_x = -5
+        self.base_vel_x = -5
+        self.vel_x = self.base_vel_x
+        self.score = kwargs.get('score')
+        self.initial_y = self.y
+        self.move_direction = 1  # 1 表示向下移动，-1 表示向上移动
+        self.move_speed = 0.5
+
+    def update_velocity(self) -> None:
+        # 随着分数增加，线性提高vel_x
+        if self.score:
+            self.vel_x = self.base_vel_x - self.score.score * 0.1
+
+    def update_position(self) -> None:
+        # 分数超过50后，水管上下移动
+        if self.score and self.score.score > 50:
+            self.y += self.move_direction * self.move_speed
+            # 碰撞检测：如果水管移动到边界，则改变方向
+            base_y = self.config.window.viewport_height
+            if self.y < 0 or self.y > base_y - self.h:
+                self.move_direction *= -1
 
     def draw(self) -> None:
+        self.update_velocity()
+        self.update_position()
         self.x += self.vel_x
         super().draw()
 
@@ -19,13 +40,14 @@ class Pipes(Entity):
     upper: List[Pipe]
     lower: List[Pipe]
 
-    def __init__(self, config: GameConfig) -> None:
+    def __init__(self, config: GameConfig, score=None) -> None:
         super().__init__(config)
         self.pipe_gap = 120
         self.top = 0
         self.bottom = self.config.window.viewport_height
         self.upper = []
         self.lower = []
+        self.score = score
         self.spawn_initial_pipes()
 
     def tick(self) -> None:
@@ -92,6 +114,7 @@ class Pipes(Entity):
             self.config.images.pipe[0],
             pipe_x,
             gap_y - pipe_height,
+            score=self.score,
         )
 
         lower_pipe = Pipe(
@@ -99,6 +122,7 @@ class Pipes(Entity):
             self.config.images.pipe[1],
             pipe_x,
             gap_y + self.pipe_gap,
+            score=self.score,
         )
 
         return upper_pipe, lower_pipe

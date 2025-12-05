@@ -36,13 +36,13 @@ class Flappy:
 
     async def start(self):
         while True:
-            self.background = Background(self.config)
-            self.floor = Floor(self.config)
+            self.score = Score(self.config)
+            self.background = Background(self.config, score=self.score)
+            self.floor = Floor(self.config, score=self.score)
             self.player = Player(self.config)
             self.welcome_message = WelcomeMessage(self.config)
             self.game_over_message = GameOver(self.config)
-            self.pipes = Pipes(self.config)
-            self.score = Score(self.config)
+            self.pipes = Pipes(self.config, score=self.score)
             await self.splash()
             await self.play()
             await self.game_over()
