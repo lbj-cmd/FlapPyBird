@@ -58,6 +58,9 @@ class Flappy:
                 if self.is_tap_event(event):
                     return
 
+            # Clear screen before drawing new frame
+            self.config.screen.fill((0, 0, 0))
+            
             self.background.tick()
             self.floor.tick()
             self.player.tick()
@@ -85,6 +88,8 @@ class Flappy:
     async def play(self):
         self.score.reset()
         self.player.set_mode(PlayerMode.NORMAL)
+        self.last_score = 0
+        self.last_background_toggle = 0
 
         while True:
             if self.player.collided(self.pipes, self.floor):
@@ -94,11 +99,28 @@ class Flappy:
                 if self.player.crossed(pipe):
                     self.score.add()
 
+            # Update dynamic difficulty based on score
+            current_score = self.score.score
+            if current_score != self.last_score:
+                self.last_score = current_score
+                
+                # Update pipe and floor speed
+                self.pipes.set_score(current_score)
+                self.floor.set_score(current_score)
+                
+                # Toggle day/night every 20 points
+                if current_score % 20 == 0 and current_score != self.last_background_toggle:
+                    self.background.toggle_day_night()
+                    self.last_background_toggle = current_score
+
             for event in pygame.event.get():
                 self.check_quit_event(event)
                 if self.is_tap_event(event):
                     self.player.flap()
 
+            # Clear screen before drawing new frame
+            self.config.screen.fill((0, 0, 0))
+            
             self.background.tick()
             self.floor.tick()
             self.pipes.tick()
@@ -123,6 +145,9 @@ class Flappy:
                     if self.player.y + self.player.h >= self.floor.y - 1:
                         return
 
+            # Clear screen before drawing new frame
+            self.config.screen.fill((0, 0, 0))
+            
             self.background.tick()
             self.floor.tick()
             self.pipes.tick()
