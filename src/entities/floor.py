@@ -11,6 +11,11 @@ class Floor(Entity):
     def stop(self) -> None:
         self.vel_x = 0
 
+    def reset(self):
+        """重置地板状态"""
+        self.x = 0
+        self.vel_x = 4
+
     def draw(self) -> None:
         self.x = -((-self.x + self.vel_x) % self.x_extra)
         super().draw()
