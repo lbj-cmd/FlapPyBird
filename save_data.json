@@ -1,11 +1,21 @@
 {
-    "high_score": 10,
-    "unlocked_skins": [
-        0
-    ],
-    "unlocked_backgrounds": [
-        0
-    ],
-    "current_skin": 0,
-    "current_background": 0
+    "high_score": 0,
+    "unlocked_skins": {
+        "red_bird": true,
+        "blue_bird": false,
+        "yellow_bird": false
+    },
+    "unlocked_backgrounds": {
+        "day": true,
+        "night": false
+    },
+    "unlocked_pipes": {
+        "green": true,
+        "red": false
+    },
+    "current_skin": "red_bird",
+    "current_background": "day",
+    "current_pipe": "green",
+    "total_games": 1,
+    "total_score": 0
 }

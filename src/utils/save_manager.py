@@ -4,87 +4,109 @@ import os
 class SaveManager:
     def __init__(self):
         self.save_file = "save_data.json"
-        self.default_data = {
+        self.default_save_data = {
             "high_score": 0,
-            "unlocked_skins": [0],  # 0: 红鸟
-            "unlocked_backgrounds": [0],  # 0: 白天
-            "current_skin": 0,
-            "current_background": 0
+            "unlocked_skins": {
+                "red_bird": True,  # 默认解锁
+                "blue_bird": False,
+                "yellow_bird": False
+            },
+            "unlocked_backgrounds": {
+                "day": True,  # 默认解锁
+                "night": False
+            },
+            "unlocked_pipes": {
+                "green": True,  # 默认解锁
+                "red": False
+            },
+            "current_skin": "red_bird",
+            "current_background": "day",
+            "current_pipe": "green"
         }
-        self.data = self.load_save_data()
+        self.save_data = self.load_save_data()
 
     def load_save_data(self):
-        """加载本地存档数据"""
         if os.path.exists(self.save_file):
             try:
                 with open(self.save_file, "r") as f:
-                    data = json.load(f)
-                    # 合并新字段（如果有）
-                    for key, value in self.default_data.items():
-                        if key not in data:
-                            data[key] = value
-                    return data
+                    return json.load(f)
             except (json.JSONDecodeError, IOError):
-                return self.default_data
+                return self.default_save_data
         else:
-            return self.default_data
+            return self.default_save_data
 
-    def save_data(self):
-        """保存数据到本地存档"""
+    def save(self):
         try:
             with open(self.save_file, "w") as f:
-                json.dump(self.data, f, indent=4)
+                json.dump(self.save_data, f, indent=4)
         except IOError:
-            print("保存数据失败")
+            print("Error saving game data")
 
     def get_high_score(self):
-        return self.data["high_score"]
+        return self.save_data.get("high_score", 0)
 
     def set_high_score(self, score):
-        if score > self.data["high_score"]:
-            self.data["high_score"] = score
-            self.save_data()
-            return True  # 新记录
+        if score > self.save_data["high_score"]:
+            self.save_data["high_score"] = score
+            self.save()
+            return True  # 返回是否打破记录
         return False
 
-    def get_unlocked_skins(self):
-        return self.data["unlocked_skins"]
+    def is_skin_unlocked(self, skin_name):
+        return self.save_data["unlocked_skins"].get(skin_name, False)
 
-    def unlock_skin(self, skin_id):
-        if skin_id not in self.data["unlocked_skins"]:
-            self.data["unlocked_skins"].append(skin_id)
-            self.save_data()
-
-    def get_unlocked_backgrounds(self):
-        return self.data["unlocked_backgrounds"]
-
-    def unlock_background(self, bg_id):
-        if bg_id not in self.data["unlocked_backgrounds"]:
-            self.data["unlocked_backgrounds"].append(bg_id)
-            self.save_data()
+    def unlock_skin(self, skin_name):
+        if not self.is_skin_unlocked(skin_name):
+            self.save_data["unlocked_skins"][skin_name] = True
+            self.save()
 
     def get_current_skin(self):
-        return self.data["current_skin"]
+        return self.save_data["current_skin"]
 
-    def set_current_skin(self, skin_id):
-        if skin_id in self.data["unlocked_skins"]:
-            self.data["current_skin"] = skin_id
-            self.save_data()
+    def set_current_skin(self, skin_name):
+        if self.is_skin_unlocked(skin_name):
+            self.save_data["current_skin"] = skin_name
+            self.save()
+
+    def is_background_unlocked(self, background_name):
+        return self.save_data["unlocked_backgrounds"].get(background_name, False)
+
+    def unlock_background(self, background_name):
+        if not self.is_background_unlocked(background_name):
+            self.save_data["unlocked_backgrounds"][background_name] = True
+            self.save()
 
     def get_current_background(self):
-        return self.data["current_background"]
+        return self.save_data["current_background"]
 
-    def set_current_background(self, bg_id):
-        if bg_id in self.data["unlocked_backgrounds"]:
-            self.data["current_background"] = bg_id
-            self.save_data()
+    def set_current_background(self, background_name):
+        if self.is_background_unlocked(background_name):
+            self.save_data["current_background"] = background_name
+            self.save()
+
+    def is_pipe_unlocked(self, pipe_name):
+        return self.save_data["unlocked_pipes"].get(pipe_name, False)
+
+    def unlock_pipe(self, pipe_name):
+        if not self.is_pipe_unlocked(pipe_name):
+            self.save_data["unlocked_pipes"][pipe_name] = True
+            self.save()
+
+    def get_current_pipe(self):
+        return self.save_data["current_pipe"]
+
+    def set_current_pipe(self, pipe_name):
+        if self.is_pipe_unlocked(pipe_name):
+            self.save_data["current_pipe"] = pipe_name
+            self.save()
 
     def check_unlocks(self, score):
         """根据分数检查并解锁新内容"""
-        # 解锁蓝鸟（分数>50）
-        if score > 50:
-            self.unlock_skin(1)
-        # 解锁夜间模式（分数>100）
-        if score > 100:
-            self.unlock_background(1)
-        # 可以添加更多解锁条件
+        if score > 50 and not self.is_skin_unlocked("blue_bird"):
+            self.unlock_skin("blue_bird")
+        if score > 100 and not self.is_skin_unlocked("yellow_bird"):
+            self.unlock_skin("yellow_bird")
+        if score > 100 and not self.is_background_unlocked("night"):
+            self.unlock_background("night")
+        if score > 150 and not self.is_pipe_unlocked("red"):
+            self.unlock_pipe("red")
