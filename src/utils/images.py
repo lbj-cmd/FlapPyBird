@@ -1,4 +1,3 @@
-import random
 from typing import List, Tuple
 
 import pygame
@@ -14,6 +13,11 @@ class Images:
     background: pygame.Surface
     player: Tuple[pygame.Surface]
     pipe: Tuple[pygame.Surface]
+    
+    # 存储所有可用资源
+    all_backgrounds: List[pygame.Surface]
+    all_players: List[Tuple[pygame.Surface]]
+    all_pipes: List[Tuple[pygame.Surface]]
 
     def __init__(self) -> None:
         self.numbers = list(
@@ -33,27 +37,50 @@ class Images:
         ).convert_alpha()
         # base (ground) sprite
         self.base = pygame.image.load("assets/sprites/base.png").convert_alpha()
-        self.randomize()
+        
+        # 加载所有可用资源
+        self.load_all_resources()
+        # 默认使用第一个解锁的资源
+        self.set_resources(0, 0, 0)
 
-    def randomize(self):
-        # select random background sprites
-        rand_bg = random.randint(0, len(BACKGROUNDS) - 1)
-        # select random player sprites
-        rand_player = random.randint(0, len(PLAYERS) - 1)
-        # select random pipe sprites
-        rand_pipe = random.randint(0, len(PIPES) - 1)
+    def load_all_resources(self):
+        # 加载所有背景
+        self.all_backgrounds = []
+        for bg in BACKGROUNDS:
+            self.all_backgrounds.append(pygame.image.load(bg).convert())
+        
+        # 加载所有玩家皮肤
+        self.all_players = []
+        for player in PLAYERS:
+            self.all_players.append((
+                pygame.image.load(player[0]).convert_alpha(),
+                pygame.image.load(player[1]).convert_alpha(),
+                pygame.image.load(player[2]).convert_alpha(),
+            ))
+        
+        # 加载所有管道
+        self.all_pipes = []
+        for pipe in PIPES:
+            self.all_pipes.append((
+                pygame.transform.flip(
+                    pygame.image.load(pipe).convert_alpha(),
+                    False,
+                    True,
+                ),
+                pygame.image.load(pipe).convert_alpha(),
+            ))
 
-        self.background = pygame.image.load(BACKGROUNDS[rand_bg]).convert()
-        self.player = (
-            pygame.image.load(PLAYERS[rand_player][0]).convert_alpha(),
-            pygame.image.load(PLAYERS[rand_player][1]).convert_alpha(),
-            pygame.image.load(PLAYERS[rand_player][2]).convert_alpha(),
-        )
-        self.pipe = (
-            pygame.transform.flip(
-                pygame.image.load(PIPES[rand_pipe]).convert_alpha(),
-                False,
-                True,
-            ),
-            pygame.image.load(PIPES[rand_pipe]).convert_alpha(),
-        )
+    def set_resources(self, background_idx: int, player_idx: int, pipe_idx: int):
+        """设置当前使用的资源"""
+        self.background = self.all_backgrounds[background_idx]
+        self.player = self.all_players[player_idx]
+        self.pipe = self.all_pipes[pipe_idx]
+
+    def get_background_count(self) -> int:
+        return len(self.all_backgrounds)
+
+    def get_player_count(self) -> int:
+        return len(self.all_players)
+
+    def get_pipe_count(self) -> int:
+        return len(self.all_pipes)
