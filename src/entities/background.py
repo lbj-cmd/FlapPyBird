@@ -4,7 +4,7 @@ from .entity import Entity
 
 
 class Background(Entity):
-    def __init__(self, config: GameConfig, score=None) -> None:
+    def __init__(self, config: GameConfig) -> None:
         super().__init__(
             config,
             config.images.background,
@@ -13,47 +13,54 @@ class Background(Entity):
             config.window.width,
             config.window.height,
         )
-        self.score = score
-        self.current_bg_index = 0  # 0 表示白天背景，1 表示夜晚背景
-        self.next_bg_index = 1
-        self.transition_progress = 0  # 0 表示完全显示当前背景，1 表示完全显示下一个背景
-        self.transition_speed = 0.02
-        self.is_transitioning = False
-
+        self.current_background = 0  # 0为白天，1为黑夜
+        self.transition_progress = 0.0  # 过渡进度，0.0到1.0
+        self.is_transitioning = False  # 是否正在过渡
+        self.transition_speed = 0.02  # 过渡速度
+        
         # 加载所有背景图片
         from ..utils.constants import BACKGROUNDS
-        self.backgrounds = []
-        for bg_path in BACKGROUNDS:
-            self.backgrounds.append(pygame.image.load(bg_path).convert())
+        self.backgrounds = [
+            pygame.image.load(BACKGROUNDS[0]).convert(),
+            pygame.image.load(BACKGROUNDS[1]).convert()
+        ]
+        
+        # 调整背景图片大小
+        self.backgrounds = [
+            pygame.transform.scale(bg, (config.window.width, config.window.height))
+            for bg in self.backgrounds
+        ]
 
-    def update_background(self) -> None:
-        # 每过20分，切换背景
-        if self.score and self.score.score % 20 == 0 and self.score.score > 0:
-            if not self.is_transitioning:
-                self.next_bg_index = (self.current_bg_index + 1) % len(self.backgrounds)
-                self.is_transitioning = True
-
-        # 处理背景过渡
+    def update(self, score: int) -> None:
+        # 每20分触发一次昼夜交替
+        if score > 0 and score % 20 == 0 and not self.is_transitioning:
+            self.is_transitioning = True
+            self.transition_progress = 0.0
+            self.current_background = (self.current_background + 1) % 2
+        
+        # 处理过渡效果
         if self.is_transitioning:
             self.transition_progress += self.transition_speed
-            if self.transition_progress >= 1:
-                self.transition_progress = 0
-                self.current_bg_index = self.next_bg_index
+            
+            if self.transition_progress >= 1.0:
+                self.transition_progress = 0.0
                 self.is_transitioning = False
                 # 更新当前背景图片
-                self.image = self.backgrounds[self.current_bg_index]
+                self.image = self.backgrounds[self.current_background]
 
     def draw(self) -> None:
-        self.update_background()
+        # 清除屏幕，避免重影
+        self.config.screen.fill((0, 0, 0))
+        
         if self.is_transitioning:
             # 绘制过渡效果
-            current_bg = self.backgrounds[self.current_bg_index]
-            next_bg = self.backgrounds[self.next_bg_index]
-            self.config.screen.blit(current_bg, (0, 0))
-            # 设置透明度
-            next_bg.set_alpha(int(self.transition_progress * 255))
-            self.config.screen.blit(next_bg, (0, 0))
-            # 恢复透明度
-            next_bg.set_alpha(255)
+            prev_background = (self.current_background - 1) % 2
+            self.config.screen.blit(self.backgrounds[prev_background], (0, 0))
+            
+            # 创建半透明表面
+            overlay = self.backgrounds[self.current_background].copy()
+            overlay.set_alpha(int(self.transition_progress * 255))
+            self.config.screen.blit(overlay, (0, 0))
         else:
+            # 正常绘制背景
             super().draw()
