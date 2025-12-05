@@ -99,9 +99,15 @@ class Flappy:
                 if self.is_tap_event(event):
                     self.player.flap()
 
+            # 更新所有实体的状态
+            current_score = self.score.score
+            self.background.update(current_score)
+            self.floor.update(current_score)
+            self.pipes.tick(current_score)
+            
+            # 绘制所有实体
             self.background.tick()
             self.floor.tick()
-            self.pipes.tick()
             self.score.tick()
             self.player.tick()
 
@@ -123,9 +129,15 @@ class Flappy:
                     if self.player.y + self.player.h >= self.floor.y - 1:
                         return
 
+            # 在游戏结束阶段，仍然需要更新实体状态以保持视觉一致性
+            current_score = self.score.score
+            self.background.update(current_score)
+            self.floor.update(current_score)
+            self.pipes.tick(current_score)
+            
+            # 绘制所有实体
             self.background.tick()
             self.floor.tick()
-            self.pipes.tick()
             self.score.tick()
             self.player.tick()
             self.game_over_message.tick()
